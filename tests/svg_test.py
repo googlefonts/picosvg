@@ -826,3 +826,44 @@ def test_clip_to_viewbox_requires_viewbox():
     svg = SVG.fromstring('<svg xmlns="http://www.w3.org/2000/svg"/>')
     with pytest.raises(ValueError, match="viewBox"):
         svg.clip_to_viewbox()
+
+
+@pytest.mark.parametrize("gradient", ["linearGradient", "radialGradient"])
+def test_gradient_stop_offsets(gradient):
+    # https://github.com/googlefonts/picosvg/issues/184
+    result = svg(
+        f"""<{gradient} id="g">
+            <stop offset="-1" stop-color="red"/>
+            <stop offset="0" stop-color="red"/>
+            <stop offset="50%" stop-color="green"/>
+            <stop offset="50%" stop-color="green"/>
+            <stop offset="0.2" stop-color="blue"/>
+            <stop offset="0.5" stop-color="blue" stop-opacity="0.5"/>
+            <stop offset="110%" stop-color="yellow"/>
+        </{gradient}>""",
+        '<rect width="10" height="10" fill="url(#g)"/>',
+    ).topicosvg()
+
+    stops = result.xpath("//svg:stop")
+    assert [s.get("offset") for s in stops] == ["0", "50%", "0.5", "0.5", "1"]
+    assert [s.get("stop-color") for s in stops] == [
+        "red",
+        "green",
+        "blue",
+        "blue",
+        "yellow",
+    ]
+    assert stops[3].get("stop-opacity") == "0.5"
+
+
+def test_transformed_gradient_stop_offsets():
+    result = svg(
+        """<linearGradient id="g">
+            <stop offset="-10%"/>
+            <stop offset="0.75"/>
+            <stop stop-color="red"/>
+            <stop offset="2"/>
+        </linearGradient>""",
+        '<rect width="10" height="10" transform="scale(2)" fill="url(#g)"/>',
+    ).topicosvg()
+    assert result.xpath("//svg:stop/@offset") == ["0", "0.75", "0.75", "1"]
