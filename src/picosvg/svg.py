@@ -179,6 +179,33 @@ def _is_gradient(tag):
     return strip_ns(tag) in _GRADIENT_CLASSES
 
 
+def _normalize_gradient_stops(gradient):
+    # https://www.w3.org/TR/SVG2/pservers.html#StopNotes
+    previous = None
+    lower_bound = 0.0
+    for stop in gradient.iterchildren(f"{{{svgns()}}}stop"):
+        try:
+            offset = number_or_percentage(stop.get("offset", "0").strip())
+        except ValueError:
+            # Preserve offsets we cannot evaluate, e.g. CSS expressions.
+            previous = None
+            continue
+        lower_bound = _clamp(offset, lower_bound)
+        if offset != lower_bound:
+            stop.set("offset", ntos(lower_bound))
+
+        # Equal offsets with different colors or opacities make a hard transition.
+        if (
+            previous is not None
+            and not len(stop)
+            and not len(previous)
+            and stop.attrib == previous.attrib
+        ):
+            gradient.remove(stop)
+        else:
+            previous = stop
+
+
 def _is_group(tag):
     return strip_ns(tag) == "g"
 
@@ -695,7 +722,6 @@ class SVG:
         gradient.id = self._new_id(gradient.id + "_%d")
 
         new_fill = to_element(gradient)
-        # TODO normalize stop elements too
         new_fill.extend(copy.deepcopy(stop) for stop in fill_el)
 
         self._apply_gradient_translation(new_fill)
@@ -1367,6 +1393,10 @@ class SVG:
 
         # Simplify things that do not simplify in isolation
         self.simplify(inplace=True)
+
+        # Normalize after templates and transformed gradients have been resolved.
+        for gradient in self._select_gradients():
+            _normalize_gradient_stops(gradient)
 
         # Tidy up
         self.evenodd_to_nonzero_winding(inplace=True)
