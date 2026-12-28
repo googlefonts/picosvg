@@ -246,10 +246,18 @@ def _element_transform(el, current_transform=Affine2D.identity()):
     if _is_gradient(el.tag):
         attr_name = "gradientTransform"
 
+    transform = current_transform
     raw = el.attrib.get(attr_name, None)
     if raw:
-        return Affine2D.compose_ltr((Affine2D.fromstring(raw), current_transform))
-    return current_transform
+        transform = Affine2D.compose_ltr((Affine2D.fromstring(raw), transform))
+    if strip_ns(el.tag) == "use":
+        dx = float(el.attrib.get("x", 0))
+        dy = float(el.attrib.get("y", 0))
+        if dx != 0 or dy != 0:
+            transform = Affine2D.compose_ltr(
+                (Affine2D.identity().translate(dx, dy), transform)
+            )
+    return transform
 
 
 def from_element(el, **inherited_attrib):
