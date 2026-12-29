@@ -826,3 +826,29 @@ def test_clip_to_viewbox_requires_viewbox():
     svg = SVG.fromstring('<svg xmlns="http://www.w3.org/2000/svg"/>')
     with pytest.raises(ValueError, match="viewBox"):
         svg.clip_to_viewbox()
+
+
+def test_missing_svg_xmlns():
+    body = """<svg viewBox="0 0 128 128"{ns}>
+  <g opacity="0.2">
+     <path fill="red" d="M10,30 H100 V120 H10 V30 z"/>
+     <path fill="blue" d="M5,25 L105,25 L105,125 L5,125 Z M15,35 L15,115 L95,115 L95,35 Z"/>
+  </g>
+</svg>"""
+    without_ns = SVG.fromstring(body.format(ns="")).topicosvg()
+    with_ns = SVG.fromstring(
+        body.format(ns=' xmlns="http://www.w3.org/2000/svg"')
+    ).topicosvg()
+    assert without_ns.tostring() == with_ns.tostring()
+
+
+def test_missing_svg_xmlns_drops_foreign_namespace():
+    svg = SVG.fromstring(
+        '<svg viewBox="0 0 10 10" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape">'
+        "<inkscape:perspective/>"
+        '<rect x="1" y="1" width="8" height="8" fill="red"/>'
+        "</svg>"
+    )
+    pico = svg.topicosvg()
+    assert "inkscape" not in pico.tostring()
+    assert len(pico.shapes()) == 1

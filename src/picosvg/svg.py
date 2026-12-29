@@ -121,6 +121,19 @@ def _copy_new_nsmap(tree, nsm):
     return new_tree
 
 
+def _fix_svg_ns(tree):
+    """Default unnamespaced <svg> documents to the SVG namespace."""
+    if tree.tag == "svg" and None not in tree.nsmap:
+        svg_ns = svgns()
+        nsm = copy.copy(tree.nsmap)
+        nsm[None] = svg_ns
+        for el in tree.iter():
+            if isinstance(el.tag, str) and "{" not in el.tag:
+                el.tag = f"{{{svg_ns}}}{el.tag}"
+        tree = _copy_new_nsmap(tree, nsm)
+    return tree
+
+
 def _fix_xlink_ns(tree):
     """Fix xlink namespace problems.
 
@@ -974,7 +987,7 @@ class SVG:
         self._update_etree()
 
         good_ns: set[Optional[str]] = {svgns(), xlinkns()}
-        if self.svg_root.nsmap[None] == svgns():
+        if self.svg_root.nsmap.get(None) == svgns():
             good_ns.add(None)
 
         el_to_rm = []
@@ -1447,6 +1460,7 @@ class SVG:
             resolve_entities=False,
         )
         tree = etree.fromstring(string.encode("utf-8"), parser)
+        tree = _fix_svg_ns(tree)
         tree = _fix_xlink_ns(tree)
         return cls(tree)
 
