@@ -21,6 +21,7 @@ import os
 import pytest
 from picosvg.svg import SVG, SVGPath
 from picosvg.svg_meta import strip_ns, parse_css_declarations
+from picosvg.svg_transform import Affine2D
 import re
 from svg_test_helpers import *
 from typing import Tuple
@@ -826,3 +827,36 @@ def test_clip_to_viewbox_requires_viewbox():
     svg = SVG.fromstring('<svg xmlns="http://www.w3.org/2000/svg"/>')
     with pytest.raises(ValueError, match="viewBox"):
         svg.clip_to_viewbox()
+
+
+@pytest.mark.parametrize("traverse_method", ["depth_first", "breadth_first"])
+def test_traverse_captures_use_xy_offset(traverse_method):
+    svg = SVG.fromstring(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+        '<defs><rect id="r" width="10" height="10"/></defs>'
+        '<use href="#r" x="10" y="20"/>'
+        '<g transform="translate(5, 6)">'
+        '<use href="#r" x="10" y="20" transform="scale(2)"/>'
+        "</g>"
+        "</svg>"
+    )
+    transforms = [
+        ctx.transform
+        for ctx in getattr(svg, traverse_method)()
+        if ctx.path.endswith("use[0]")
+    ]
+    assert transforms == [
+        Affine2D(1, 0, 0, 1, 10, 20),
+        Affine2D(2, 0, 0, 2, 25, 46),
+    ]
+
+
+@pytest.mark.parametrize("x", ["10px", "10%"])
+def test_traverse_accepts_use_xy_with_units(x):
+    svg = SVG.fromstring(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+        '<defs><rect id="r" width="10" height="10"/></defs>'
+        f'<use href="#r" x="{x}"/>'
+        "</svg>"
+    )
+    assert "BadElement: /svg[0]/use[0]" in svg.checkpicosvg()
