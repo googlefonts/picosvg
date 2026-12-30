@@ -251,8 +251,13 @@ def _element_transform(el, current_transform=Affine2D.identity()):
     if raw:
         transform = Affine2D.compose_ltr((Affine2D.fromstring(raw), transform))
     if strip_ns(el.tag) == "use":
-        dx = float(el.attrib.get("x", 0))
-        dy = float(el.attrib.get("y", 0))
+        try:
+            dx = float(el.attrib.get("x", 0))
+            dy = float(el.attrib.get("y", 0))
+        except ValueError:
+            # Units such as 10% are not supported. resolve_use rejects them;
+            # just walking the tree, e.g. in checkpicosvg, should not.
+            dx = dy = 0
         if dx != 0 or dy != 0:
             transform = Affine2D.compose_ltr(
                 (Affine2D.identity().translate(dx, dy), transform)

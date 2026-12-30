@@ -849,3 +849,14 @@ def test_traverse_captures_use_xy_offset(traverse_method):
         Affine2D(1, 0, 0, 1, 10, 20),
         Affine2D(2, 0, 0, 2, 25, 46),
     ]
+
+
+@pytest.mark.parametrize("x", ["10px", "10%"])
+def test_traverse_accepts_use_xy_with_units(x):
+    svg = SVG.fromstring(
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
+        '<defs><rect id="r" width="10" height="10"/></defs>'
+        f'<use href="#r" x="{x}"/>'
+        "</svg>"
+    )
+    assert "BadElement: /svg[0]/use[0]" in svg.checkpicosvg()
